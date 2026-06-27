@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Um Desafio para Você ❤️</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #e1f5fe;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h3 { color: #0277bd; margin-bottom: 10px; text-align: center; font-size: 1.2rem; }
+        
+        #gameContainer { position: relative; }
+        canvas {
+            background-color: #b3e5fc;
+            border: 4px solid #0277bd;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            display: block;
+        }
+
+        /* Botões Híbridos (Mouse e Touch) */
+        .controls {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 360px;
+            margin-top: 15px;
+            gap: 10px;
+        }
+        .btn {
+            flex: 1;
+            padding: 15px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            background: #0277bd;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            outline: none;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .btn:active { background: #01579b; }
+
+        /* Tela do Pedido */
+        #proposalModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(225, 245, 254, 0.98);
+            z-index: 10;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+        .modal-content {
+            max-width: 500px;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            border: 3px solid #0277bd;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            animation: popIn 0.5s ease;
+        }
+        .modal-content h1 { color: #0277bd; margin-bottom: 20px; font-size: 1.8rem; }
+        .modal-content p { color: #4a4a4a; font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px; }
+        .heart-icon { font-size: 3rem; color: #ff4d6d; animation: heartbeat 1s infinite; margin-bottom: 15px; }
+        
+        .btn-choice {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            transition: 0.2s;
+        }
+        .btn-yes { background: #0277bd; color: white; }
+        .btn-yes:hover { transform: scale(1.1); }
+        .btn-no { background: #ccc; color: #666; }
+
+        @keyframes heartbeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <h3>Chegue até o coração! ❤️</h3>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="360" height="400"></canvas>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="btnLeft">◀</button>
+        <button class="btn" id="btnJump">Pular ⬆</button>
+        <button class="btn" id="btnRight">▶</button>
+    </div>
+
+    <div id="proposalModal">
+        <div class="modal-content">
+            <div class="heart-icon">❤️</div>
+            <h1>Parabéns, você venceu!</h1>
+            <p>Esse coração que você pegou, é o meu coração, ele representa o meu amor por você, ele é seu e sempre será seu, eu quero estar ao seu lado e quero te fazer sempre feliz, se você quiser, no futuro, quero ter uma familia com você, eu te amo muito amor.</p>
+            <p><strong>Aceita namorar comigo oficialmente versão 2.0?</strong></p>
+            <button class="btn-choice btn-yes" onclick="alert('Eba! ❤️ quando eu estiver com sua aliança em mãos, farei alguma outra surpresa, melhor que essa, prometo!')">SIM!</button>
+            <button class="btn-choice btn-no" onclick="alert('Bom, sempre existiu essa possibilidade, é uma pena, mas ainda sim, sempre vou te amar, jamais te esquecerei.')">Não</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const gravity = 0.4;
+        
+        // Posição inicial segura no chão estável
+        const player = {
+            x: 20,
+            y: 340, 
+            width: 30,
+            height: 30,
+            vx: 0,
+            vy: 0,
+            jumping: false,
+            speed: 4,
+            jumpForce: 9
+        };
+
+        const platforms = [
+            { x: 0, y: 370, width: 360, height: 30 },  
+            { x: 40, y: 290, width: 90, height: 15 },
+            { x: 160, y: 220, width: 90, height: 15 },
+            { x: 50, y: 150, width: 90, height: 15 },
+            { x: 200, y: 100, width: 130, height: 15 }  
+        ];
+
+        const goal = { x: 280, y: 60, width: 25, height: 25 };
+        const keys = { left: false, right: false };
+
+        setupControls();
+
+        function setupControls() {
+            const bLeft = document.getElementById("btnLeft");
+            const bRight = document.getElementById("btnRight");
+            const bJump = document.getElementById("btnJump");
+
+            // PointerEvents: resolve cliques de mouse E toques de tela simultaneamente
+            bLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); keys.left = true; });
+            bLeft.addEventListener("pointerup", () => keys.left = false);
+            bLeft.addEventListener("pointerleave", () => keys.left = false);
+
+            bRight.addEventListener("pointerdown", (e) => { e.preventDefault(); keys.right = true; });
+            bRight.addEventListener("pointerup", () => keys.right = false);
+            bRight.addEventListener("pointerleave", () => keys.right = false);
+
+            bJump.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); });
+
+            // Teclado inteligente (ignora maiúsculas/minúsculas)
+            window.addEventListener("keydown", (e) => {
+                const key = e.key.toLowerCase();
+                if (key === "arrowleft" || key === "a") keys.left = true;
+                if (key === "arrowright" || key === "d") keys.right = true;
+                if (key === "arrowup" || key === "w" || key === " ") {
+                    e.preventDefault();
+                    jump();
+                }
+            });
+            window.addEventListener("keyup", (e) => {
+                const key = e.key.toLowerCase();
+                if (key === "arrowleft" || key === "a") keys.left = false;
+                if (key === "arrowright" || key === "d") keys.right = false;
+            });
+        }
+
+        function jump() {
+            if (!player.jumping) {
+                player.vy = -player.jumpForce;
+                player.jumping = true;
+            }
+        }
+
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function update() {
+            if (keys.left) player.vx = -player.speed;
+            else if (keys.right) player.vx = player.speed;
+            else player.vx = 0;
+
+            player.x += player.vx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            player.vy += gravity;
+            player.y += player.vy;
+
+            let onPlatform = false;
+            for (let plat of platforms) {
+                if (player.x + player.width > plat.x &&
+                    player.x < plat.x + plat.width &&
+                    player.y + player.height >= plat.y &&
+                    player.y + player.height - player.vy <= plat.y + 4) {
+                    
+                    player.y = plat.y - player.height;
+                    player.vy = 0;
+                    player.jumping = false;
+                    onPlatform = true;
+                }
+            }
+            if(!onPlatform) {
+                player.jumping = true;
+            }
+
+            if (checkCollision(player, goal)) {
+                document.getElementById("proposalModal").style.display = "flex";
+                return;
+            }
+
+            if (player.y > canvas.height) {
+                player.x = 20;
+                player.y = 340;
+                player.vy = 0;
+            }
+
+            render();
+            requestAnimationFrame(update);
+        }
+
+        function drawPlayerSprite(p) {
+            // Cabelo morena (Atrás)
+            ctx.fillStyle = "#3e2723"; 
+            ctx.fillRect(p.x + 4, p.y + 2, p.width - 8, p.height - 6); 
+            
+            // Trança lateral corrigida (sem acumular caminhos vazios)
+            const trancaX = p.x + p.width - 6;
+            const trancaYStart = p.y + 6;
+            ctx.fillStyle = "#3e2723";
+            for(let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                ctx.arc(trancaX, trancaYStart + (i * 5), 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Rosto
+            ctx.fillStyle = "#ffd1a4"; 
+            const faceW = p.width - 12;
+            const faceH = p.height - 12;
+            const faceX = p.x + 6;
+            const faceY = p.y + 4;
+            ctx.fillRect(faceX, faceY, faceW, faceH);
+
+            // Olhos com brilho azul
+            ctx.fillStyle = "white";
+            ctx.fillRect(faceX + 2, faceY + 5, 4, 4);
+            ctx.fillRect(faceX + faceW - 6, faceY + 5, 4, 4);
+            ctx.fillStyle = "#0277bd"; 
+            ctx.fillRect(faceX + 3, faceY + 6, 2, 2);
+            ctx.fillRect(faceX + faceW - 5, faceY + 6, 2, 2);
+
+            // Franja
+            ctx.fillStyle = "#3e2723";
+            ctx.fillRect(faceX, faceY, faceW, 3);
+
+            // Roupa (Cor favorita: Azul)
+            ctx.fillStyle = "#0277bd"; 
+            const corpoY = faceY + faceH;
+            const corpoH = p.height - (corpoY - p.y);
+            ctx.fillRect(faceX, corpoY, faceW, corpoH);
+            
+            // Braços azuis
+            ctx.fillRect(p.x + 2, corpoY, 4, corpoH - 2);
+            ctx.fillRect(p.x + p.width - 6, corpoY, 4, corpoH - 2);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Céu
+            ctx.fillStyle = "#b3e5fc";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Plataformas
+            for (let plat of platforms) {
+                ctx.fillStyle = "#aed581"; 
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                ctx.fillStyle = "#8d6e63"; 
+                ctx.fillRect(plat.x, plat.y + 5, plat.width, plat.height - 5);
+            }
+
+            // Coração
+            ctx.font = "24px Arial";
+            ctx.fillText("❤️", goal.x, goal.y + 20);
+
+            // Desenha a personagem
+            drawPlayerSprite(player);
+        }
+
+        // Inicialização do loop
+        update();
+    </script>
+</body>
+</html>
